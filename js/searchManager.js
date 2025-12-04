@@ -45,12 +45,14 @@ class SearchManager {
         }
 
         try {
-            // Delegate to current strategy
             const results = await this.dataSource.fetchData(trimmedQuery);
             this._renderResults(results, trimmedQuery);
         } catch (error) {
             console.error('Search failed:', error);
             this._renderResults([], trimmedQuery);
+            if (typeof showToast === 'function') {
+                showToast('Search failed. Please try again.', 'error');
+            }
         }
     }
 

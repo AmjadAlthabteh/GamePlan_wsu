@@ -120,13 +120,24 @@
                 const text = newComment.value.trim();
                 if (!text) return;
 
-                await addDoc(collection(db, 'comments'), {
-                    text,
-                    parentId: null,
-                    createdAt: serverTimestamp(),
-                });
+                const originalText = postBtn.textContent;
+                postBtn.disabled = true;
+                postBtn.textContent = 'Posting...';
 
-                newComment.value = '';
+                try {
+                    await addDoc(collection(db, 'comments'), {
+                        text,
+                        parentId: null,
+                        createdAt: serverTimestamp(),
+                    });
+                    newComment.value = '';
+                } catch (error) {
+                    console.error('Error posting comment:', error);
+                    alert('Failed to post comment. Please try again.');
+                } finally {
+                    postBtn.disabled = false;
+                    postBtn.textContent = originalText;
+                }
             });
 
             function renderComment(docSnap, repliesMap) {
@@ -221,13 +232,24 @@
 
                         if (!text) return;
 
-                        await addDoc(collection(db, 'comments'), {
-                            text,
-                            parentId: id,
-                            createdAt: serverTimestamp(),
-                        });
+                        const originalText = btn.textContent;
+                        btn.disabled = true;
+                        btn.textContent = 'Posting...';
 
-                        box.value = '';
+                        try {
+                            await addDoc(collection(db, 'comments'), {
+                                text,
+                                parentId: id,
+                                createdAt: serverTimestamp(),
+                            });
+                            box.value = '';
+                        } catch (error) {
+                            console.error('Error posting reply:', error);
+                            alert('Failed to post reply. Please try again.');
+                        } finally {
+                            btn.disabled = false;
+                            btn.textContent = originalText;
+                        }
                     };
                 });
             });

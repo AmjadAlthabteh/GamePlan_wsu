@@ -1,5 +1,33 @@
 // GamePlan Website JavaScript
 
+function showToast(message, type = 'info') {
+    let container = document.querySelector('.toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.className = 'toast-container';
+        document.body.appendChild(container);
+    }
+
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.innerHTML = `
+        <span class="toast-icon"></span>
+        <div class="toast-content">${message}</div>
+        <button class="toast-close" aria-label="Close">&times;</button>
+    `;
+
+    container.appendChild(toast);
+
+    const closeBtn = toast.querySelector('.toast-close');
+    closeBtn.addEventListener('click', () => {
+        toast.remove();
+    });
+
+    setTimeout(() => {
+        toast.remove();
+    }, 4000);
+}
+
 // Connection to Supabase Database
 const SUPABASE_URL = 'https://ggsuwucwbnnlspeyxcph.supabase.co';
 const SUPABASE_KEY =
@@ -19,7 +47,6 @@ const status = document.getElementById('status');
 
 // Only run login page code if elements exist
 if (signupForm && loginForm && logoutBtn && status && supabaseClient) {
-    // Toggle password visibility for a modern auth experience
     const passwordToggles = document.querySelectorAll('[data-password-toggle]');
     passwordToggles.forEach((toggle) => {
         const inputId = toggle.getAttribute('data-password-toggle');
@@ -32,9 +59,99 @@ if (signupForm && loginForm && logoutBtn && status && supabaseClient) {
         });
     });
 
+    function validateEmail(email) {
+        const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        return re.test(email);
+    }
+
+    function validatePassword(password) {
+        return password.length >= 8;
+    }
+
+    function showFieldError(input, message) {
+        const formGroup = input.closest('.form-group');
+        if (!formGroup) return;
+
+        formGroup.classList.add('error');
+        let errorEl = formGroup.querySelector('.form-error');
+        if (!errorEl) {
+            errorEl = document.createElement('div');
+            errorEl.className = 'form-error';
+            input.parentNode.insertAdjacentElement('afterend', errorEl);
+        }
+        errorEl.textContent = message;
+        errorEl.classList.add('visible');
+    }
+
+    function clearFieldError(input) {
+        const formGroup = input.closest('.form-group');
+        if (!formGroup) return;
+
+        formGroup.classList.remove('error');
+        const errorEl = formGroup.querySelector('.form-error');
+        if (errorEl) {
+            errorEl.classList.remove('visible');
+        }
+    }
+
+    const signupEmailInput = document.getElementById('signup-email');
+    const signupPasswordInput = document.getElementById('signup-password');
+    const loginEmailInput = document.getElementById('login-email');
+    const loginPasswordInput = document.getElementById('login-password');
+
+    if (signupEmailInput) {
+        signupEmailInput.addEventListener('blur', () => {
+            const email = signupEmailInput.value.trim();
+            if (email && !validateEmail(email)) {
+                showFieldError(signupEmailInput, 'Please enter a valid email address');
+            } else {
+                clearFieldError(signupEmailInput);
+            }
+        });
+    }
+
+    if (signupPasswordInput) {
+        signupPasswordInput.addEventListener('blur', () => {
+            const password = signupPasswordInput.value;
+            if (password && !validatePassword(password)) {
+                showFieldError(signupPasswordInput, 'Password must be at least 8 characters');
+            } else {
+                clearFieldError(signupPasswordInput);
+            }
+        });
+    }
+
+    if (loginEmailInput) {
+        loginEmailInput.addEventListener('blur', () => {
+            const email = loginEmailInput.value.trim();
+            if (email && !validateEmail(email)) {
+                showFieldError(loginEmailInput, 'Please enter a valid email address');
+            } else {
+                clearFieldError(loginEmailInput);
+            }
+        });
+    }
+
+    if (loginPasswordInput) {
+        loginPasswordInput.addEventListener('blur', () => {
+            const password = loginPasswordInput.value;
+            if (password && !validatePassword(password)) {
+                showFieldError(loginPasswordInput, 'Password must be at least 8 characters');
+            } else {
+                clearFieldError(loginPasswordInput);
+            }
+        });
+    }
+
     // signup form
     signupForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const submitBtn = signupForm.querySelector('button[type="submit"]');
+        const originalText = submitBtn.textContent;
+
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner"></span> Creating account...';
+
         const firstname = document.getElementById('signup-firstname').value;
         const lastname = document.getElementById('signup-lastname').value;
         const email = document.getElementById('signup-email').value;
@@ -47,26 +164,42 @@ if (signupForm && loginForm && logoutBtn && status && supabaseClient) {
             password,
         });
 
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+
         if (error) {
             status.textContent = 'Error: ' + error.message;
+            showToast('Error: ' + error.message, 'error');
         } else {
             status.textContent = 'Signup successful! Check your email to confirm.';
+            showToast('Signup successful! Check your email to confirm.', 'success');
         }
     });
 
     // login form
     loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const submitBtn = loginForm.querySelector('button[type="submit"]');
+        const originalText = submitBtn.textContent;
+
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner"></span> Logging in...';
+
         const email = document.getElementById('login-email').value;
         const password = document.getElementById('login-password').value;
 
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
 
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+
         if (error) {
             status.textContent = 'Error: ' + error.message;
+            showToast('Error: ' + error.message, 'error');
         } else {
             status.textContent = `Logged in as ${data.user.email}`;
             logoutBtn.style.display = 'block';
+            showToast('Successfully logged in!', 'success');
         }
     });
 
@@ -573,9 +706,9 @@ function setupBrowseFilters() {
 
 // SEARCH FUNCTIONALITY - Search through code examples
 function setupSearch() {
-    // Find search elements
     const searchInput = document.getElementById('search-input');
     const searchButton = document.getElementById('search-btn');
+    const searchClear = document.getElementById('search-clear');
     const resultsArea = document.getElementById('search-results-grid');
     const resultsInfo = document.getElementById('results-info');
     const resultsCount = document.getElementById('results-count');
@@ -583,8 +716,28 @@ function setupSearch() {
     const browseGrid = document.getElementById('examples-grid');
     const filtersSection = document.querySelector('.filters');
 
-    // Only run if we're on the search page
     if (!searchInput || !searchButton || !resultsArea) return;
+
+    if (searchClear) {
+        searchInput.addEventListener('input', function () {
+            if (searchInput.value.trim()) {
+                searchClear.classList.add('visible');
+            } else {
+                searchClear.classList.remove('visible');
+            }
+        });
+
+        searchClear.addEventListener('click', function () {
+            searchInput.value = '';
+            searchClear.classList.remove('visible');
+            if (resultsArea) resultsArea.innerHTML = '';
+            if (resultsInfo) resultsInfo.style.display = 'none';
+            if (noResults) noResults.style.display = 'none';
+            if (browseGrid) browseGrid.style.display = '';
+            if (filtersSection) filtersSection.style.display = '';
+            searchInput.focus();
+        });
+    }
 
     // Initialize SearchManager with Strategy
     const dataSource = new SampleDataStrategy(); // Default to sample data
@@ -658,7 +811,7 @@ function setupButtons() {
                 setTimeout(function () {
                     newButton.textContent = originalText;
                     newButton.disabled = false;
-                    alert('This feature will be available when the database is connected!');
+                    showToast('This feature will be available when the database is connected!', 'info');
                 }, 1000);
             });
         }
@@ -805,7 +958,7 @@ function setupConceptModal() {
     function openConcept(conceptId, preferredEngine) {
         const concept = conceptLibrary[conceptId];
         if (!concept) {
-            alert('Concept details are coming soon!');
+            showToast('Concept details are coming soon!', 'info');
             return;
         }
 
@@ -830,7 +983,7 @@ function setupConceptModal() {
 
             const concept = conceptLibrary[activeConcept];
             if (!concept?.engines?.[newEngine]) {
-                alert('Engine version coming soon!');
+                showToast('Engine version coming soon!', 'info');
                 return;
             }
 
